@@ -24,6 +24,16 @@
   :focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
   .main { background:var(--green); }
 
+  /* Code-Abfrage */
+  body.locked > :not(#gate) { display:none !important; }
+  body:not(.locked) > #gate { display:none; }
+  #gate { min-height:100vh; min-height:100dvh; max-width:340px; margin:0 auto; padding:24px 20px; display:flex; flex-direction:column; justify-content:center; gap:12px; text-align:center; }
+  #gate h1 { margin:0 0 12px; font-size:48px; font-style:italic; line-height:1; }
+  #gate label { color:var(--muted); }
+  #gate input { height:56px; padding:0 14px; font-size:24px; text-align:center; background:var(--card); }
+  #gate button { height:56px; font-size:22px; }
+  #codeInfo { min-height:26px; color:var(--red); }
+
   /* Kopfzeile */
   header { display:flex; justify-content:space-between; align-items:center; height:calc(var(--head) + env(safe-area-inset-top)); padding:env(safe-area-inset-top) 16px 0; }
   header .title { font-size:24px; font-weight:700; font-style:italic; white-space:nowrap; }
@@ -177,9 +187,16 @@
   @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
 </style>
 </head>
-<body>
+<body class="locked">
+<form id="gate">
+  <h1>MEIN DART</h1>
+  <label for="code">Code eingeben</label>
+  <input id="code" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" autofocus>
+  <button class="main" id="codeBtn">Öffnen</button>
+  <div id="codeInfo" role="alert"></div>
+</form>
 <header>
-  <span class="title">MEIN DART<small>Version 1.4</small></span>
+  <span class="title">MEIN DART<small>Version 1.5</small></span>
   <nav>
     <button id="sound" class="icon" aria-label="Ansagen" title="Ansagen" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
     <button id="statsBtn">Statistik</button>
@@ -641,8 +658,9 @@ function unpack(json) {
 }
 let timonLoad = null;
 function loadTimon() {
+  if (!gateKey) return;
   if (!timonLoad) timonLoad = fetch('caller-timon.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(json => unpack(json).forEach(([id, c]) => TIMON[id] = c)).catch(() => { timonLoad = null; });
+    .then(box => decrypt(gateKey, box)).then(text => unpack(JSON.parse(text)).forEach(([id, c]) => TIMON[id] = c)).catch(() => { timonLoad = null; });
   return timonLoad;
 }
 let audio = null, nextAt = 0, playing = [];
@@ -1093,7 +1111,40 @@ showN2();
 $('newName').onkeydown = e => { if (e.key === 'Enter') $('addBtn').click(); };
 renderHome();
 loadClips();
-if (voice === 'timon') loadTimon();
+
+// ---------- Code-Abfrage ----------
+// Der Code steht nicht hier: aus ihm wird der Schlüssel berechnet, der auch die Stimmdatei öffnet
+const GATE = { salt:'7nnpyfpT/PvtjOlC9VxQ5Q==', iter:600000, iv:'KWaKn5V8IclPsCvWo3imnA==', data:'/64cPbfujHHZBKHid29/wA==' };
+let gateKey = null;
+const fromB64 = s => Uint8Array.from(atob(s), x => x.charCodeAt(0));
+async function decrypt(key, box) {
+  return new TextDecoder().decode(await crypto.subtle.decrypt({ name:'AES-CBC', iv:fromB64(box.iv) }, key, fromB64(box.data)));
+}
+async function tryKey(raw) {
+  const key = await crypto.subtle.importKey('raw', raw, 'AES-CBC', false, ['decrypt']);
+  try { if (await decrypt(key, GATE) !== 'meindart-ok') return false; } catch (e) { return false; }
+  gateKey = key;
+  document.body.classList.remove('locked');
+  if (voice === 'timon') loadTimon();
+  return true;
+}
+$('gate').onsubmit = async e => {
+  e.preventDefault();
+  const info = $('codeInfo'), btn = $('codeBtn');
+  if (!window.crypto || !crypto.subtle) { info.textContent = 'Bitte die Seite mit https:// öffnen.'; return; }
+  btn.disabled = true; info.textContent = '';
+  try {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode($('code').value.trim()), 'PBKDF2', false, ['deriveBits']);
+    const raw = new Uint8Array(await crypto.subtle.deriveBits({ name:'PBKDF2', hash:'SHA-256', salt:fromB64(GATE.salt), iterations:GATE.iter }, base, 256));
+    if (await tryKey(raw)) {
+      // Nur bis der Tab geschlossen wird, damit Neuladen nicht stört
+      try { sessionStorage.setItem('meindart-key', btoa(String.fromCharCode(...raw))); } catch (err) {}
+    } else info.textContent = 'Falscher Code';
+  } finally { btn.disabled = false; $('code').value = ''; if (!gateKey) $('code').focus(); }
+};
+(async () => {
+  try { const k = sessionStorage.getItem('meindart-key'); if (k) await tryKey(fromB64(k)); } catch (e) {}
+})();
 
 $('startBtn').onclick = () => {
   if ($('opp').value === 'human' && $('n1').value === $('n2').value) { alert('Wähl zwei verschiedene Spieler.'); return; }
