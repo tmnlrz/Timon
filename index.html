@@ -42,6 +42,7 @@
   header button { height:44px; min-width:44px; padding:0 14px; display:inline-flex; align-items:center; justify-content:center; background:var(--card); }
   header .icon { padding:0; color:var(--muted); }
   header .icon.on { background:var(--green); color:#fff; }
+  #quit { color:var(--red); }
   header svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 
   /* Startseite */
@@ -143,6 +144,9 @@
   #result { display:none; position:fixed; inset:0; background:var(--bg); overflow:auto; padding:calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); text-align:center; z-index:10; }
   #result .panel { max-width:560px; margin:0 auto; }
   #result h2 { font-size:38px; margin:8px 0 20px; overflow-wrap:anywhere; }
+  .final { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:14px; align-items:center; margin-bottom:16px; font-size:20px; }
+  .final span { overflow:hidden; text-overflow:ellipsis; }
+  .final b { font-size:56px; font-style:italic; line-height:1; white-space:nowrap; }
   #result button { display:block; width:100%; height:56px; font-size:20px; margin-top:12px; }
 
   /* Tablet: Seitenspalten weg */
@@ -160,6 +164,9 @@
     .scroll td, .scroll th { padding-left:10px; font-size:17px; }
     .scroll td:first-child { white-space:normal; }
     header nav { gap:6px; }
+    body.playing header .title { display:none; }
+    body.playing header nav { flex:1; }
+    body.playing header nav button:not(.icon) { flex:1; }
     header button { padding:0 12px; }
     #home { grid-template-columns:minmax(0,1fr); gap:12px; padding:4px 12px 24px; }
     .panel { padding:16px; }
@@ -196,11 +203,12 @@
   <div id="codeInfo" role="alert"></div>
 </form>
 <header>
-  <span class="title">MEIN DART<small>Version 1.5</small></span>
+  <span class="title">MEIN DART<small>Version 1.6</small></span>
   <nav>
     <button id="sound" class="icon" aria-label="Ansagen" title="Ansagen" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
     <button id="statsBtn">Statistik</button>
     <button id="menu">Menü</button>
+    <button id="quit">Abbrechen</button>
   </nav>
 </header>
 
@@ -469,34 +477,34 @@ function botMove() {
 }
 
 // ---------- Finish-Weg ----------
-function checkout(score, left) {
-  const first = [];
-  for (let i = 20; i >= 1; i--) first.push(['T' + i, 3 * i]);
-  for (let i = 20; i >= 1; i--) first.push([String(i), i]);
-  first.push(['25', 25]);
-  const last = [['BULL', 50]];
-  for (let i = 20; i >= 1; i--) last.push(['D' + i, 2 * i]);
-  const find = (s, n) => {
-    if (n === 1) { const d = last.find(x => x[1] === s); return d ? [d[0]] : null; }
-    for (const f of first) {
-      if (f[1] >= s) continue;
-      const r = find(s - f[1], n - 1);
-      if (r) return [f[0], ...r];
-    }
-    return null;
-  };
-  if (score > 170) return '';
-  // Kleine Reste: erst auf ein beliebtes Doppel stellen
-  if (left >= 2 && score <= 60 && !last.some(x => x[1] === score)) {
-    // Übliche Wege wie am echten Board, z. B. 25 Rest: 9, dann D8
-    const d = score <= 3 ? 2 : score <= 7 ? 4 : score <= 15 ? 8 : score <= 31 ? 16 : score <= 52 ? 32 : 40;
-    const s = score - d;
-    if (s >= 1 && s <= 20) return s + ' D' + d / 2;
-  }
-  for (let n = 1; n <= left; n++) { const r = find(score, n); if (r) return r.join(' '); }
-  return '';
-}
+// Übliche Wege wie am echten Board, möglichst auf Doppel 20 oder Doppel 16
+const WAYS = {};
+`170 T20 T20 BULL|167 T20 T19 BULL|164 T20 T18 BULL|161 T20 T17 BULL|160 T20 T20 D20|158 T20 T20 D19|157 T20 T19 D20|156 T20 T20 D18
+155 T20 T19 D19|154 T20 T18 D20|153 T20 T19 D18|152 T20 T20 D16|151 T20 T17 D20|150 T20 T18 D18|149 T20 T19 D16|148 T20 T16 D20
+147 T20 T17 D18|146 T20 T18 D16|145 T20 T15 D20|144 T20 T20 D12|143 T20 T17 D16|142 T20 T14 D20|141 T20 T19 D12|140 T20 T20 D10
+139 T20 T13 D20|138 T20 T18 D12|137 T20 T19 D10|136 T20 T20 D8|135 T20 T17 D12|134 T20 T14 D16|133 T20 T19 D8|132 T20 T16 D12
+131 T20 T13 D16|130 T20 T18 D8|129 T19 T16 D12|128 T18 T14 D16|127 T20 T17 D8|126 T19 T19 D6|125 25 T20 D20|124 T20 T16 D8
+123 T19 T16 D9|122 T18 T18 D7|121 T17 T10 D20|120 T20 20 D20|119 T19 T12 D13|118 T20 18 D20|117 T20 17 D20|116 T20 16 D20
+115 T20 15 D20|114 T20 14 D20|113 T20 13 D20|112 T20 20 D16|111 T20 19 D16|110 T20 10 D20|109 T20 9 D20|108 T20 16 D16
+107 T19 18 D16|106 T20 6 D20|105 T20 13 D16|104 T18 18 D16|103 T19 6 D20|102 T20 10 D16|101 T17 10 D20|100 T20 D20|99 T19 10 D16
+98 T20 D19|97 T19 D20|96 T20 D18|95 T19 D19|94 T18 D20|93 T19 D18|92 T20 D16|91 T17 D20|90 T18 D18|89 T19 D16|88 T16 D20
+87 T17 D18|86 T18 D16|85 T15 D20|84 T20 D12|83 T17 D16|82 T14 D20|81 T19 D12|80 T16 D16|79 T13 D20|78 T18 D12|77 T15 D16
+76 T20 D8|75 T17 D12|74 T14 D16|73 T19 D8|72 T16 D12|71 T13 D16|70 T18 D8|69 T19 D6|68 T12 D16|67 T17 D8|66 T10 D18|65 25 D20
+64 T16 D8|63 T13 D12|62 T10 D16|61 T15 D8|52 20 D16|50 18 D16|46 6 D20`.split(/[|\n]/).forEach(w => { const i = w.indexOf(' '); WAYS[w.slice(0, i)] = w.slice(i + 1); });
+// Mit nur noch zwei Pfeilen geht es hier nur übers Bull
+const TWO = { 110:'T20 BULL', 107:'T19 BULL', 104:'T18 BULL', 101:'T17 BULL' };
 
+function checkout(score, left) {
+  if (score < 2 || score > 170) return '';
+  if (score <= 40 && score % 2 === 0) return 'D' + score / 2;
+  if (left === 1) return score === 50 ? 'BULL' : '';
+  if (left === 2 && TWO[score]) return TWO[score];
+  if (WAYS[score]) return WAYS[score].split(' ').length <= left ? WAYS[score] : '';
+  if (score > 60) return '';
+  // Kleine Reste: erst ein Einzelfeld, dann ein gutes Doppel
+  const d = score <= 3 ? 2 : score <= 7 ? 4 : score <= 15 ? 8 : score <= 31 ? 16 : score <= 51 ? 32 : 40;
+  return score - d + ' D' + d / 2;
+}
 // ---------- Siegchance (Schätzung) ----------
 function skill(p) {
   if (p.bot) return BOTS[p.bot].avg;
@@ -691,23 +699,105 @@ function stopClips() {
   playing.forEach(s => { try { s.stop(); } catch (e) {} });
   playing = []; nextAt = 0;
 }
+// Zahlen-Bausteine wie "forty" (nicht die ganzen Sprüche)
+const isPart = id => /^n\d+(and)?$/.test(id) && id !== 'n180';
+const POLISHED = new WeakMap();
+
+// Aufnahme säubern: Stille und Störgeräusche weg, gleiche Lautstärke, weiche Ränder
+function polish(clip, part) {
+  const cache = POLISHED.get(clip) || {}, slot = part ? 'part' : 'text';
+  if (cache[slot]) return cache[slot];
+  const { rate, pcm } = clip, h = Math.round(rate * .01), env = [];
+  for (let i = 0; i < pcm.length; i += h) {
+    let s = 0, n = 0;
+    for (let k = i; k < Math.min(i + h, pcm.length); k++, n++) s += (pcm[k] / 32768) ** 2;
+    env.push(Math.sqrt(s / n));
+  }
+  const top = Math.max(...env), islands = [];
+  env.forEach((e, i) => {
+    if (e < top * .07) return;
+    const last = islands[islands.length - 1];
+    if (last && i - last.b <= 18) { last.b = i; last.sum += e; } else islands.push({ a:i, b:i, sum:e });
+  });
+  // Eine Zahl ist ein zusammenhängendes Wort: nur den kräftigsten Abschnitt behalten
+  const best = islands.reduce((x, y) => y.sum > x.sum ? y : x);
+  const from = part ? best.a : islands[0].a, to = part ? best.b : islands[islands.length - 1].b;
+  const a = Math.max(0, (from - 2) * h), b = Math.min(pcm.length, (to + 4) * h);
+  const loud = env.slice(from, to + 1).filter(e => e > top * .25);
+  const rms = Math.sqrt(loud.reduce((s, e) => s + e * e, 0) / loud.length);
+  let peak = 0;
+  for (let k = a; k < b; k++) peak = Math.max(peak, Math.abs(pcm[k]) / 32768);
+  const gain = Math.min(.2 / rms, .97 / peak), fi = Math.round(rate * .008), fo = Math.round(rate * .03);
+  // In ganzen Sprüchen lange Pausen auf eine Atempause kürzen
+  const cuts = part ? [[a, b]] : islands.map(s => [Math.max(0, (s.a - 2) * h), Math.min(pcm.length, (s.b + 4) * h)]);
+  const pause = Math.round(rate * .06), out = new Float32Array(cuts.reduce((s, c) => s + c[1] - c[0], 0) + pause * (cuts.length - 1));
+  let o = 0;
+  cuts.forEach(([p, q]) => {
+    const len = q - p;
+    for (let k = 0; k < len; k++) out[o + k] = pcm[p + k] / 32768 * gain * Math.min(1, k / fi, (len - 1 - k) / fo);
+    o += len + pause;
+  });
+  cache[slot] = out;
+  POLISHED.set(clip, cache);
+  return out;
+}
+
+// Schneller sprechen, ohne dass die Stimme höher wird (WSOLA)
+function squeeze(x, factor, rate) {
+  const H = Math.round(rate * .015), S = Math.round(rate * .006), at = i => i >= 0 && i < x.length ? x[i] : 0;
+  const out = new Float32Array(Math.floor(x.length / factor));
+  for (let i = 0; i < Math.min(H, out.length); i++) out[i] = at(i);
+  let prev = 0;
+  for (let k = 1; k * H < out.length + H; k++) {
+    const want = Math.round(k * H * factor), next = prev + H;
+    let pos = next, top = -Infinity;
+    for (let d = -S; d <= S; d++) {
+      let c = 0;
+      for (let i = 0; i < H; i += 2) c += at(want + d + i) * at(next + i);
+      if (c > top) { top = c; pos = want + d; }
+    }
+    for (let i = 0; i < H; i++) {
+      const o = k * H + i, w = .5 - .5 * Math.cos(Math.PI * i / H);
+      if (o < out.length) out[o] = at(next + i) * (1 - w) + at(pos + i) * w;
+    }
+    prev = pos;
+  }
+  return out;
+}
+
+// Ganzen Satz zu einem Stück verbinden, Zahlen gehen dabei nahtlos ineinander über
+const JOINED = new WeakMap();
+function sentence(ids, from) {
+  const rate = from[ids[0]].rate, parts = [];
+  let end = 0;
+  ids.forEach((id, i) => {
+    const clip = from[id], num = isPart(id), after = num && isPart(ids[i + 1] || ''), before = num && isPart(ids[i - 1] || '');
+    const kind = after ? 1.25 : before ? 1.08 : 1;
+    const memo = JOINED.get(clip) || {};
+    if (!memo[kind]) { const p = polish(clip, num); memo[kind] = kind > 1 ? squeeze(p, kind, clip.rate) : p; JOINED.set(clip, memo); }
+    const start = i === 0 ? 0 : Math.max(0, end + Math.round(rate * (before ? -.035 : .07)));
+    parts.push([start, memo[kind]]);
+    end = start + memo[kind].length;
+  });
+  const out = new Float32Array(end);
+  parts.forEach(([s, d]) => { for (let i = 0; i < d.length; i++) out[s + i] += d[i]; });
+  return { rate, data:out };
+}
+
 // Fehlt eine Aufnahme, springt für diesen Satz die Computerstimme ein
 function playClips(ids, from) {
   if (!ids.length || !ids.every(id => from[id])) return false;
-  const ctx = getAudio();
+  const ctx = getAudio(), s = sentence(ids, from), buf = ctx.createBuffer(1, s.data.length, s.rate);
+  buf.copyToChannel(s.data, 0);
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.connect(ctx.destination);
   nextAt = Math.max(nextAt, ctx.currentTime + .03);
-  ids.forEach(id => {
-    const c = from[id], buf = ctx.createBuffer(1, c.pcm.length, c.rate), out = buf.getChannelData(0);
-    for (let i = 0; i < out.length; i++) out[i] = c.pcm[i] / 32768;
-    const src = ctx.createBufferSource();
-    src.buffer = buf; src.connect(ctx.destination); src.start(nextAt);
-    nextAt += buf.duration + .03;
-    playing.push(src);
-    src.onended = () => { playing = playing.filter(s => s !== src); };
-  });
+  src.start(nextAt);
+  nextAt += buf.duration + .08;
+  playing.push(src);
+  src.onended = () => { playing = playing.filter(x => x !== src); };
   return true;
 }
-
 function store(mode, work) {
   return new Promise((ok, fail) => {
     const open = indexedDB.open('meindart-stimme', 1);
@@ -891,6 +981,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('statsVi
 function updateButtons() {
   const running = !!S && !S.over;
   $('menu').style.display = running && !paused ? '' : 'none';
+  $('quit').style.display = running && !paused ? '' : 'none';
+  document.body.classList.toggle('playing', running && !paused);
   $('paused').style.display = running && paused ? 'flex' : 'none';
   window.scrollTo(0, 0);
   keepAwake();
@@ -920,9 +1012,10 @@ $('resume').onclick = () => {
   render();
   botMove();
 };
-$('abort').onclick = () => {
+$('abort').onclick = $('quit').onclick = () => {
   if (!confirm('Spiel wirklich abbrechen? Es wird nicht gewertet.')) return;
   clearTimeout(timer);
+  hush();
   S = null; history = []; waiting = false; paused = false;
   $('game').style.display = 'none';
   $('home').style.display = '';
@@ -945,8 +1038,7 @@ function favDouble(p) {
 function oneDart(s) {
   if (s >= 1 && s <= 20) return String(s);
   if (s === 25) return '25';
-  if (s <= 60 && s % 3 === 0) return 'T' + s / 3;
-  if (s <= 40 && s % 2 === 0) return 'D' + s / 2;
+  if (s >= 30 && s <= 60 && s % 3 === 0) return 'T' + s / 3;
   return '';
 }
 
@@ -961,7 +1053,7 @@ function routeFor(p, left) {
   if (rest < 0 || darts < 2) return base;
   if (oneDart(rest)) return oneDart(rest) + ' ' + end;
   if (darts === 3) {
-    for (let a = 60; a >= 3; a -= 3) {
+    for (let a = 60; a >= 45; a -= 3) {
       if (a < rest && oneDart(rest - a)) return 'T' + a / 3 + ' ' + oneDart(rest - a) + ' ' + end;
     }
   }
@@ -1005,13 +1097,18 @@ function toast(text) {
 }
 
 function showWinner(p) {
+  const two = S.p.length > 1, res = q => S.needSets > 1 ? q.sets : q.legsWon;
   resultBox.innerHTML = '<div class="panel"><h2>' + esc(p.name) + ' gewinnt!</h2>' +
-    '<button class="main" id="finish">Spiel abschließen</button><button id="fix">Letzten Wurf korrigieren</button></div>';
+    (two ? '<div class="final"><span>' + esc(S.p[0].name) + '</span><b>' + res(S.p[0]) + ' : ' + res(S.p[1]) + '</b><span>' + esc(S.p[1].name) + '</span></div>' +
+      '<p class="hintText">Gespeicherte Spiele zählen fürs Leaderboard und die Statistik.</p>' +
+      '<button class="main" id="keep">Spiel speichern</button><button id="drop">Nicht speichern</button>'
+      : '<button class="main" id="drop">Weiter</button>') +
+    '<button id="fix">Letzten Wurf korrigieren</button></div>';
   resultBox.style.display = 'block';
-  $('finish').onclick = () => { saveMatch(); showStats(); };
+  if (two) $('keep').onclick = () => { saveMatch(); showStats(); };
+  $('drop').onclick = showStats;
   $('fix').onclick = () => { resultBox.style.display = 'none'; undo(); };
 }
-
 function showStats() {
   const rows = [
     ['Sätze', p => p.sets], ['Legs gewonnen', p => p.legsWon],
