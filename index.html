@@ -53,6 +53,43 @@
     .meta { width:66px; font-size:14px; }
     #pad button { height:50px; font-size:20px; }
   }
+  /* Cleaner Look und Feedback */
+  header { border:none; background:#35221a; }
+  .card, #pad, table, #pad button, header button { border:none; }
+  .card { border-left:6px solid transparent; }
+  .card.active { border-left:6px solid #3ddc84; box-shadow:0 6px 18px rgba(0,0,0,.35); }
+  .side h3 { border-bottom:1px solid #5c3d2e; padding-bottom:6px; }
+  table { border-collapse:separate; border-spacing:0; overflow:hidden; }
+  #pad button { transition:transform .08s, filter .08s; }
+  #pad button:active { transform:scale(.92); filter:brightness(1.6); }
+  #toast { position:fixed; top:40%; left:50%; transform:translate(-50%,-50%) scale(.8); background:#fff; color:#2b1b12; font-size:52px; font-weight:700; padding:10px 34px; border-radius:16px; opacity:0; pointer-events:none; transition:.15s; z-index:5; }
+  #toast.show { opacity:.95; transform:translate(-50%,-50%) scale(1); }
+  #result { display:none; position:fixed; inset:0; background:rgba(20,11,7,.94); overflow:auto; padding:30px 16px; text-align:center; z-index:10; }
+  #result .panel { max-width:620px; margin:0 auto; }
+  #result h2 { font-size:48px; margin:20px 0; color:#ffc857; }
+  #result button { padding:14px 28px; font-size:22px; margin:8px; }
+  #result .main { background:#2e9e5b; }
+  /* Startseite */
+  #home { max-width:1100px; margin:0 auto; padding:16px; }
+  #ticker { display:flex; gap:10px; overflow-x:auto; }
+  .res { min-width:150px; background:#3d281c; border-radius:12px; padding:8px 12px; font-size:18px; }
+  .res small { display:block; color:#c9ad99; }
+  .res div { display:flex; justify-content:space-between; }
+  .hero { margin:16px 0; padding:36px 28px; border-radius:22px; background:linear-gradient(120deg,#5c3d2e,#8a5a37); }
+  .hero h1 { margin:0; font-size:64px; font-style:italic; line-height:1; }
+  .hero p { margin:8px 0 0; color:#f0ddcd; font-size:20px; }
+  .cols { display:grid; grid-template-columns:minmax(0,360px) minmax(0,1fr); gap:16px; align-items:start; }
+  #setup, .panel { background:#3d281c; border-radius:18px; padding:20px; max-width:none; margin:0; }
+  .panel h2 { margin:0 0 12px; font-size:30px; }
+  .add { display:flex; gap:8px; margin-bottom:12px; }
+  .add input { flex:1; min-width:0; padding:10px; font:18px inherit; border-radius:8px; border:none; background:#2b1b12; color:#fff; }
+  .add button { padding:10px 16px; font-size:18px; background:#2e9e5b; border:none; }
+  .row { display:grid; grid-template-columns:30px minmax(0,1fr) 70px 55px 55px 30px; gap:8px; align-items:center; background:#4a3024; border-radius:12px; padding:12px; margin-bottom:8px; font-size:20px; cursor:pointer; }
+  .row.head { background:none; color:#c9ad99; font-size:15px; padding:0 12px; margin:0 0 6px; cursor:default; }
+  .row:first-of-type { font-size:20px; }
+  .row.top { background:linear-gradient(90deg,#7a5522,#4a3024); }
+  .row button { border:none; background:none; color:#c9ad99; font-size:18px; }
+  @media (max-width:800px) { .cols { grid-template-columns:1fr; } .hero h1 { font-size:44px; } }
 </style>
 </head>
 <body>
@@ -65,11 +102,19 @@
   </span>
 </header>
 
+<div id="home">
+<div id="ticker"></div>
+<div class="hero"><h1>MEIN DART</h1><p id="heroInfo"></p></div>
+<div class="cols">
 <div id="setup">
   <label>Modus</label>
   <select id="mode"><option>501</option><option>301</option></select>
-  <label>Legs zum Sieg</label>
-  <select id="need"><option>1</option><option>2</option><option>3</option></select>
+  <label>Zählweise</label>
+  <select id="format"><option value="first">First to</option><option value="best">Best of</option></select>
+  <label>Legs pro Satz</label>
+  <select id="legs"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select>
+  <label>Sätze</label>
+  <select id="sets"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select>
   <label>Gegner</label>
   <select id="opp">
     <option value="1">Bot Leicht</option>
@@ -80,10 +125,17 @@
     <option value="none">Training allein</option>
   </select>
   <label>Dein Name</label>
-  <input id="n1" value="Ich">
+  <select id="n1"></select>
   <label>Name Spieler 2 (nur bei zweitem Spieler)</label>
-  <input id="n2" value="Spieler 2">
+  <select id="n2"></select>
   <button id="startBtn">Spiel starten</button>
+</div>
+<div class="panel" id="board">
+  <h2>LEADERBOARD</h2>
+  <div class="add"><input id="newName" placeholder="Neuer Spieler" maxlength="16"><button id="addBtn">Hinzufügen</button></div>
+  <div id="rows"></div>
+</div>
+</div>
 </div>
 
 <div id="game">
@@ -110,18 +162,18 @@ const avg = (p, d) => d ? p / d * 3 : 0;
 const fmt = n => n.toFixed(1).replace('.', ',');
 
 function newPlayer(name, bot) {
-  return { name, bot, score:S.start, legs:0, legP:0, legD:0, points:0, darts:0, f9p:0, f9d:0, hi:0, c60:0, c100:0, c140:0, c180:0, turns:[] };
+  return { name, bot, score:S.start, legs:0, sets:0, legsWon:0, dblTry:0, dblHit:0, dblList:{}, bestOut:0, bestLeg:0, legP:0, legD:0, points:0, darts:0, f9p:0, f9d:0, hi:0, c60:0, c100:0, c140:0, c180:0, turns:[] };
 }
 
 function startGame() {
   clearTimeout(timer); waiting = false; history = []; mult = 1;
-  S = { start:+$('mode').value, need:+$('need').value, p:[], cur:0, starter:0, leg:1, turn:[], turnStart:0, over:false, msg:'' };
+  S = { start:+$('mode').value, need:needed('legs'), needSets:needed('sets'), set:1, setStarter:0, p:[], cur:0, starter:0, leg:1, turn:[], turnStart:0, over:false, msg:'' };
   S.p.push(newPlayer($('n1').value || 'Ich', 0));
   const o = $('opp').value;
   if (o === 'human') S.p.push(newPlayer($('n2').value || 'Spieler 2', 0));
   else if (o !== 'none') S.p.push(newPlayer(BOTS[o].name, +o));
   S.turnStart = S.start;
-  $('setup').style.display = 'none';
+  $('home').style.display = 'none';
   $('game').style.display = 'grid';
   render();
 }
@@ -133,6 +185,10 @@ function throwDart(v, m) {
   const lab = v === 0 ? '0' : (v === 25 ? (m === 2 ? 'BULL' : '25') : (m === 3 ? 'T' : m === 2 ? 'D' : '') + v);
   S.turn.push({ lab, pts });
   S.msg = '';
+  // Doppel-Statistik: Pfeil auf ein mögliches Finish
+  if (p.score === 50 || (p.score <= 40 && p.score % 2 === 0)) p.dblTry++;
+  if (rest === 0 && m === 2) { p.dblHit++; p.dblList[lab] = (p.dblList[lab] || 0) + 1; }
+  if (!p.bot) toast(v === 0 ? 'Daneben' : lab);
   const bust = rest < 0 || rest === 1 || (rest === 0 && m !== 2);
   if (bust) { S.msg = 'Überworfen!'; p.score = S.turnStart; endTurn(0, 3); }
   else {
@@ -169,13 +225,23 @@ function nextPlayer() {
 
 function legWon() {
   const p = S.p[S.cur];
-  p.legs++;
-  if (p.legs >= S.need) { S.over = true; S.msg = p.name + ' gewinnt!'; render(); return; }
-  S.msg = 'Leg an ' + p.name;
+  p.legs++; p.legsWon++;
+  p.bestOut = Math.max(p.bestOut, S.turnStart);
+  p.bestLeg = p.bestLeg ? Math.min(p.bestLeg, p.legD) : p.legD;
+  const setWon = p.legs >= S.need;
+  if (setWon) p.sets++;
+  if (p.sets >= S.needSets) { S.over = true; S.msg = p.name + ' gewinnt!'; render(); showWinner(p); return; }
+  S.msg = (setWon ? 'Satz an ' : 'Leg an ') + p.name;
   waiting = true; render();
   timer = setTimeout(() => {
     waiting = false; S.leg++;
-    S.starter = (S.starter + 1) % S.p.length; S.cur = S.starter;
+    if (setWon) {
+      S.set++; S.leg = 1;
+      S.p.forEach(q => q.legs = 0);
+      S.setStarter = (S.setStarter + 1) % S.p.length;
+      S.starter = S.setStarter;
+    } else S.starter = (S.starter + 1) % S.p.length;
+    S.cur = S.starter;
     S.p.forEach(q => { q.score = S.start; q.legP = 0; q.legD = 0; q.turns = []; });
     S.turn = []; S.turnStart = S.start; S.msg = '';
     render(); botMove();
@@ -313,18 +379,21 @@ function legChance(s0, s1, first) {
 }
 function winChance() {
   const a = S.p[0], b = S.p[1];
-  if (a.legs >= S.need) return 1;
-  if (b.legs >= S.need) return 0;
+  if (a.sets >= S.needSets) return 1;
+  if (b.sets >= S.needSets) return 0;
   const now = legChance(a.score, b.score, S.cur);
   const fresh = (legChance(S.start, S.start, 0) + legChance(S.start, S.start, 1)) / 2;
-  const match = (x, y) => x <= 0 ? 1 : y <= 0 ? 0 : fresh * match(x - 1, y) + (1 - fresh) * match(x, y - 1);
+  const race = (x, y, c) => x <= 0 ? 1 : y <= 0 ? 0 : c * race(x - 1, y, c) + (1 - c) * race(x, y - 1, c);
   const x = S.need - a.legs, y = S.need - b.legs;
-  return now * match(x - 1, y) + (1 - now) * match(x, y - 1);
+  const set = now * race(x - 1, y, fresh) + (1 - now) * race(x, y - 1, fresh);
+  const next = race(S.need, S.need, fresh);
+  const u = S.needSets - a.sets, w = S.needSets - b.sets;
+  return set * race(u - 1, w, next) + (1 - set) * race(u, w - 1, next);
 }
 
 // ---------- Anzeige ----------
 function render() {
-  $('live').textContent = 'LIVE · ' + S.start + ' · DOUBLE OUT · LEG ' + S.leg;
+  $('live').textContent = 'LIVE · ' + S.start + ' · DOUBLE OUT · SATZ ' + S.set + ' · LEG ' + S.leg;
   $('cards').innerHTML = S.p.map((p, i) => {
     const active = i === S.cur && !S.over;
     const darts = active ? S.turn : [];
@@ -334,7 +403,7 @@ function render() {
       '<div class="who"><div class="score">' + p.score + '</div><div class="name">' + esc(p.name) + '</div><div>' + way + '</div></div>' +
       '<div class="turn"><div class="boxes">' + [0,1,2].map(n => '<div class="box">' + (darts[n] ? darts[n].lab : '') + '</div>').join('') +
       '</div><div class="sum">' + sum + '</div></div>' +
-      '<div class="meta">Legs ' + p.legs + '<br>Darts ' + p.legD + '<br>Ø ' + fmt(avg(p.legP, p.legD)) + '</div></div>';
+      '<div class="meta">Sätze ' + p.sets + '<br>Legs ' + p.legs + '<br>Darts ' + p.legD + '<br>Ø ' + fmt(avg(p.legP, p.legD)) + '</div></div>';
   }).join('');
 
   if (S.p.length === 2) {
@@ -428,11 +497,122 @@ $('mic').onclick = () => {
   if (micOn) try { rec.start(); } catch (e) {} else rec.stop();
 };
 
-$('startBtn').onclick = startGame;
+// ---------- Format, Feedback, Spielende ----------
+function needed(id) {
+  const n = +$(id).value;
+  return $('format').value === 'best' ? Math.floor(n / 2) + 1 : n;
+}
+
+const toastBox = document.createElement('div');
+toastBox.id = 'toast';
+const resultBox = document.createElement('div');
+resultBox.id = 'result';
+document.body.append(toastBox, resultBox);
+
+let toastTimer = null;
+function toast(text) {
+  toastBox.textContent = text;
+  toastBox.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastBox.classList.remove('show'), 500);
+  if (navigator.vibrate) navigator.vibrate(30);
+}
+
+function showWinner(p) {
+  resultBox.innerHTML = '<div class="panel"><h2>' + esc(p.name) + ' gewinnt!</h2>' +
+    '<button class="main" id="finish">Spiel abschließen</button><button id="fix">Letzten Wurf korrigieren</button></div>';
+  resultBox.style.display = 'block';
+  $('finish').onclick = () => { saveMatch(); showStats(); };
+  $('fix').onclick = () => { resultBox.style.display = 'none'; undo(); };
+}
+
+function showStats() {
+  const rows = [
+    ['Sätze', p => p.sets], ['Legs gewonnen', p => p.legsWon],
+    ['Average', p => fmt(avg(p.points, p.darts))], ['First 9', p => fmt(avg(p.f9p, p.f9d))],
+    ['Höchste Aufnahme', p => p.hi], ['60+', p => p.c60], ['100+', p => p.c100], ['140+', p => p.c140], ['180', p => p.c180],
+    ['Pfeile auf Doppel', p => p.dblTry], ['Doppel getroffen', p => p.dblHit],
+    ['Checkout-Quote', p => p.dblTry ? Math.round(p.dblHit / p.dblTry * 100) + ' %' : '-'],
+    ['Getroffene Doppel', p => Object.entries(p.dblList).map(e => e[0] + ' (' + e[1] + 'x)').join(', ') || '-'],
+    ['Höchstes Finish', p => p.bestOut || '-'], ['Bestes Leg (Pfeile)', p => p.bestLeg || '-'],
+    ['Geworfene Pfeile', p => p.darts]
+  ];
+  resultBox.innerHTML = '<div class="panel"><h2>Statistik</h2><table><tr><th></th>' +
+    S.p.map(p => '<th>' + esc(p.name) + '</th>').join('') + '</tr>' +
+    rows.map(r => '<tr><td>' + r[0] + '</td>' + S.p.map(p => '<td>' + r[1](p) + '</td>').join('') + '</tr>').join('') +
+    '</table><button class="main" id="again">Neues Spiel</button></div>';
+  $('again').onclick = () => { resultBox.style.display = 'none'; $('menu').click(); };
+}
+
+// ---------- Spieler, Ergebnisse, Leaderboard ----------
+let DB = { players:['Ich', 'Spieler 2'], matches:[] };
+try { DB = JSON.parse(localStorage.getItem('meindart')) || DB; } catch (e) {}
+function save() { try { localStorage.setItem('meindart', JSON.stringify(DB)); } catch (e) {} }
+
+function saveMatch() {
+  if (S.p.length < 2) return;
+  DB.matches.unshift({
+    date: new Date().toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit' }),
+    p: S.p.map(p => ({ name:p.name, bot:!!p.bot, res:S.needSets > 1 ? p.sets : p.legsWon,
+      win:p.sets >= S.needSets, points:p.points, darts:p.darts, dblTry:p.dblTry, dblHit:p.dblHit }))
+  });
+  save();
+}
+
+function table() {
+  return DB.players.map(name => {
+    const t = { name, w:0, l:0, points:0, darts:0, tries:0, hits:0 };
+    DB.matches.forEach(m => m.p.forEach(p => {
+      if (p.bot || p.name !== name) return;
+      if (p.win) t.w++; else t.l++;
+      t.points += p.points; t.darts += p.darts; t.tries += p.dblTry; t.hits += p.dblHit;
+    }));
+    return t;
+  }).sort((a, b) => b.w - a.w || a.l - b.l || avg(b.points, b.darts) - avg(a.points, a.darts));
+}
+
+function renderHome() {
+  const chosen = [$('n1').value, $('n2').value];
+  ['n1','n2'].forEach((id, i) => {
+    $(id).innerHTML = DB.players.map(n => '<option>' + esc(n) + '</option>').join('');
+    $(id).value = DB.players.includes(chosen[i]) ? chosen[i] : (DB.players[i] || DB.players[0] || '');
+  });
+  $('heroInfo').textContent = DB.players.length + ' Spieler · ' + DB.matches.length + ' Spiele';
+  $('ticker').innerHTML = DB.matches.slice(0, 10).map(m => '<div class="res"><small>FINAL ' + m.date + '</small>' +
+    m.p.map(p => '<div><span>' + esc(p.name) + '</span><b>' + p.res + '</b></div>').join('') + '</div>').join('');
+  $('rows').innerHTML = '<div class="row head"><span>#</span><span>Spieler</span><span>Bilanz</span><span>Ø</span><span>Doppel</span><span></span></div>';
+  table().forEach((t, i) => {
+    const row = document.createElement('div');
+    row.className = 'row' + (i === 0 && t.w ? ' top' : '');
+    row.innerHTML = '<b>' + (i + 1) + '</b><b>' + esc(t.name) + '</b><b>' + t.w + '-' + t.l + '</b><span>' + fmt(avg(t.points, t.darts)) +
+      '</span><span>' + (t.tries ? Math.round(t.hits / t.tries * 100) + ' %' : '-') + '</span><button title="Entfernen">✕</button>';
+    row.onclick = () => { $('n1').value = t.name; toast(t.name); };
+    row.querySelector('button').onclick = e => {
+      e.stopPropagation();
+      if (!confirm(t.name + ' entfernen?')) return;
+      DB.players = DB.players.filter(n => n !== t.name); save(); renderHome();
+    };
+    $('rows').appendChild(row);
+  });
+}
+
+$('addBtn').onclick = () => {
+  const name = $('newName').value.trim();
+  if (!name || DB.players.includes(name)) return;
+  DB.players.push(name); $('newName').value = ''; save(); renderHome();
+};
+$('newName').onkeydown = e => { if (e.key === 'Enter') $('addBtn').click(); };
+renderHome();
+
+$('startBtn').onclick = () => {
+  if ($('opp').value === 'human' && $('n1').value === $('n2').value) { alert('Wähl zwei verschiedene Spieler.'); return; }
+  startGame();
+};
 $('menu').onclick = () => {
   clearTimeout(timer); waiting = false; S = null;
   $('game').style.display = 'none';
-  $('setup').style.display = 'block';
+  $('home').style.display = 'block';
+  renderHome();
 };
 </script>
 </body>
