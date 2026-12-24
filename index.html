@@ -93,15 +93,32 @@
   #hint { display:flex; justify-content:center; align-items:center; gap:8px; margin-top:12px; min-height:48px; font-size:20px; color:#c9ad99; }
   #hint b { background:#4a3024; color:#fff; border-radius:10px; padding:6px 18px; font-size:30px; }
   #hint b:first-of-type { background:#2e9e5b; }
+  /* Kompakte Startseite: Spielauswahl links ohne Scrollen */
+  #home { display:grid; max-width:1300px; grid-template-columns:360px minmax(0,1fr); grid-template-areas:"setup ticker" "setup hero" "setup board"; gap:14px; align-content:start; align-items:start; }
+  .cols { display:contents; }
+  #setup { grid-area:setup; display:grid; grid-template-columns:120px minmax(0,1fr); gap:8px 10px; align-items:center; align-content:start; padding:16px; }
+  #setup label { margin:0; }
+  #setup select { padding:8px; }
+  #startBtn { grid-column:1 / -1; margin-top:6px; }
+  #ticker { grid-area:ticker; min-width:0; }
+  .hero { grid-area:hero; margin:0; padding:20px 24px; }
+  .hero h1 { font-size:44px; }
+  #board { grid-area:board; }
+  header #resume { background:#2e9e5b; }
+  header #abort { background:#dd2b42; }
+  @media (max-width:800px) { #home { display:block; } #setup, #board, .hero { margin-bottom:12px; } }
+  .row { grid-template-columns:30px minmax(0,1fr) 70px 55px 55px 64px; }
 </style>
 </head>
 <body>
 <header>
-  <span>MEIN DART</span>
+  <span>MEIN DART <small style="background:#2e9e5b;border-radius:6px;padding:2px 8px;font-size:15px">Version 1.2 · 24.12. 21:17</small></span>
   <span>
     <button id="sound">Ansage aus</button>
     <button id="mic">Sprechen</button>
     <button id="menu">Menü</button>
+    <button id="resume" style="display:none">Weiterspielen</button>
+    <button id="abort" style="display:none">Spiel abbrechen</button>
   </span>
 </header>
 
@@ -128,7 +145,7 @@
     <option value="none">Training allein</option>
   </select>
   <label>Dein Name</label>
-  <select id="n1"></select>
+  <select id="n1" disabled></select>
   <label>Name Spieler 2 (nur bei zweitem Spieler)</label>
   <select id="n2"></select>
   <button id="startBtn">Spiel starten</button>
@@ -159,7 +176,7 @@
 const $ = id => document.getElementById(id);
 const BOTS = { 1:{name:'Bot Leicht',avg:25,spread:.55,dbl:.12}, 2:{name:'Bot Mittel',avg:42,spread:.4,dbl:.22},
   3:{name:'Bot Schwer',avg:65,spread:.28,dbl:.38}, 4:{name:'Bot Sehr schwer',avg:95,spread:.15,dbl:.55} };
-let S = null, history = [], mult = 1, timer = null, waiting = false;
+let S = null, history = [], mult = 1, timer = null, waiting = false, paused = false;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const avg = (p, d) => d ? p / d * 3 : 0;
 const fmt = n => n.toFixed(1).replace('.', ',');
@@ -169,7 +186,7 @@ function newPlayer(name, bot) {
 }
 
 function startGame() {
-  clearTimeout(timer); waiting = false; history = []; mult = 1;
+  clearTimeout(timer); waiting = false; history = []; mult = 1; paused = false;
   S = { start:+$('mode').value, need:needed('legs'), needSets:needed('sets'), set:1, setStarter:0, p:[], cur:0, starter:0, leg:1, turn:[], turnStart:0, over:false, msg:'' };
   S.p.push(newPlayer($('n1').value || 'Ich', 0));
   const o = $('opp').value;
@@ -252,7 +269,7 @@ function legWon() {
 }
 
 function human(v, m) {
-  if (!S || S.over || waiting || S.p[S.cur].bot) return;
+  if (!S || paused || S.over || waiting || S.p[S.cur].bot) return;
   if (v === 25 && m === 3) { S.msg = 'Triple 25 gibt es nicht'; render(); return; }
   history.push(JSON.stringify(S));
   mult = 1;
@@ -328,7 +345,7 @@ function botDart() {
 }
 
 function botMove() {
-  if (S.over || waiting || !S.p[S.cur].bot) return;
+  if (!S || paused || S.over || waiting || !S.p[S.cur].bot) return;
   timer = setTimeout(() => {
     const [v, m] = botDart();
     throwDart(v, v === 0 ? 1 : m);
@@ -356,10 +373,10 @@ function checkout(score, left) {
   if (score > 170) return '';
   // Kleine Reste: erst auf ein beliebtes Doppel stellen
   if (left >= 2 && score <= 60 && !last.some(x => x[1] === score)) {
-    for (const d of [32, 40, 36, 24, 16, 8]) {
-      const s = score - d;
-      if (s >= 1 && s <= 20) return s + ' D' + d / 2;
-    }
+    // Übliche Wege wie am echten Board, z. B. 25 Rest: 9, dann D8
+    const d = score <= 3 ? 2 : score <= 7 ? 4 : score <= 15 ? 8 : score <= 31 ? 16 : score <= 52 ? 32 : 40;
+    const s = score - d;
+    if (s >= 1 && s <= 20) return s + ' D' + d / 2;
   }
   for (let n = 1; n <= left; n++) { const r = find(score, n); if (r) return r.join(' '); }
   return '';
@@ -501,6 +518,37 @@ $('mic').onclick = () => {
   if (micOn) try { rec.start(); } catch (e) {} else rec.stop();
 };
 
+// ---------- Pause, Weiterspielen, Abbrechen ----------
+function updateButtons() {
+  const running = !!S && !S.over;
+  $('menu').style.display = running && !paused ? '' : 'none';
+  $('resume').style.display = running && paused ? '' : 'none';
+  $('abort').style.display = running ? '' : 'none';
+}
+function pauseGame() {
+  if (!S) return;
+  if (!waiting) clearTimeout(timer);
+  if (S.over) S = null; else paused = true;
+  updateButtons();
+}
+$('resume').onclick = () => {
+  paused = false;
+  $('home').style.display = 'none';
+  $('game').style.display = 'grid';
+  updateButtons();
+  render();
+  botMove();
+};
+$('abort').onclick = () => {
+  if (!confirm('Spiel wirklich abbrechen? Es wird nicht gewertet.')) return;
+  clearTimeout(timer);
+  S = null; history = []; waiting = false; paused = false;
+  $('game').style.display = 'none';
+  $('home').style.display = '';
+  updateButtons();
+  renderHome();
+};
+
 // ---------- Checkout-Anzeige, passt sich dem Spieler an ----------
 // Lieblingsdoppel: das Doppel, das dieser Spieler am öftesten trifft
 function favDouble(p) {
@@ -509,7 +557,7 @@ function favDouble(p) {
   DB.matches.forEach(m => m.p.forEach(q => { if (!q.bot && q.name === p.name) addList(q.dblList); }));
   addList(p.dblList);
   const best = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
-  if (!best) return 0;
+  if (!best || count[best] < 3) return 0;
   return best === 'BULL' ? 50 : 2 * +best.slice(1);
 }
 
@@ -604,6 +652,16 @@ function showStats() {
 // ---------- Spieler, Ergebnisse, Leaderboard ----------
 let DB = { players:['Ich', 'Spieler 2'], matches:[] };
 try { DB = JSON.parse(localStorage.getItem('meindart')) || DB; } catch (e) {}
+
+// Fester Name für dich, andere Spieler kann man umbenennen
+const ME = 'Timon';
+function renameIn(old, name) {
+  DB.players = DB.players.map(n => n === old ? name : n);
+  DB.matches.forEach(m => m.p.forEach(p => { if (!p.bot && p.name === old) p.name = name; }));
+}
+renameIn('Ich', ME);
+DB.players = [ME, ...DB.players.filter(n => n !== ME)];
+save();
 function save() { try { localStorage.setItem('meindart', JSON.stringify(DB)); } catch (e) {} }
 
 function saveMatch() {
@@ -642,13 +700,21 @@ function renderHome() {
     const row = document.createElement('div');
     row.className = 'row' + (i === 0 && t.w ? ' top' : '');
     row.innerHTML = '<b>' + (i + 1) + '</b><b>' + esc(t.name) + '</b><b>' + t.w + '-' + t.l + '</b><span>' + fmt(avg(t.points, t.darts)) +
-      '</span><span>' + (t.tries ? Math.round(t.hits / t.tries * 100) + ' %' : '-') + '</span><button title="Entfernen">✕</button>';
-    row.onclick = () => { $('n1').value = t.name; toast(t.name); };
-    row.querySelector('button').onclick = e => {
-      e.stopPropagation();
-      if (!confirm(t.name + ' entfernen?')) return;
-      DB.players = DB.players.filter(n => n !== t.name); save(); renderHome();
-    };
+      '</span><span>' + (t.tries ? Math.round(t.hits / t.tries * 100) + ' %' : '-') + '</span><span>' + (t.name === ME ? '' : '<button class="ren" title="Umbenennen">✎</button><button class="del" title="Entfernen">✕</button>') + '</span>';
+    row.onclick = () => { if (t.name !== ME) { $('n2').value = t.name; toast(t.name); } };
+    if (t.name !== ME) {
+      row.querySelector('.del').onclick = e => {
+        e.stopPropagation();
+        if (!confirm(t.name + ' entfernen?')) return;
+        DB.players = DB.players.filter(n => n !== t.name); save(); renderHome();
+      };
+      row.querySelector('.ren').onclick = e => {
+        e.stopPropagation();
+        const name = (prompt('Neuer Name für ' + t.name, t.name) || '').trim().slice(0, 16);
+        if (!name || DB.players.includes(name)) return;
+        renameIn(t.name, name); save(); renderHome();
+      };
+    }
     $('rows').appendChild(row);
   });
 }
@@ -663,12 +729,16 @@ renderHome();
 
 $('startBtn').onclick = () => {
   if ($('opp').value === 'human' && $('n1').value === $('n2').value) { alert('Wähl zwei verschiedene Spieler.'); return; }
+  if (S && paused && !confirm('Laufendes Spiel verwerfen und neu starten?')) return;
+  clearTimeout(timer);
   startGame();
+  updateButtons();
 };
+updateButtons();
 $('menu').onclick = () => {
-  clearTimeout(timer); waiting = false; S = null;
+  pauseGame();
   $('game').style.display = 'none';
-  $('home').style.display = 'block';
+  $('home').style.display = '';
   renderHome();
 };
 </script>
