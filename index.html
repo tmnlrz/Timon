@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Darts</title>
+<style>
+  body { font-family: Arial, sans-serif; background:#111; color:#eee; margin:0; padding:16px; text-align:center; }
+  h1 { margin:0 0 12px; }
+  .row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-bottom:12px; }
+  .player { background:#222; border-radius:12px; padding:12px 20px; min-width:140px; border:3px solid #333; }
+  .player.active { border-color:#2ecc71; }
+  .score { font-size:48px; font-weight:bold; }
+  .name { font-size:18px; }
+  .info { font-size:14px; color:#aaa; min-height:20px; }
+  .mult button { padding:10px 18px; font-size:18px; margin:4px; border-radius:8px; border:none; background:#444; color:#fff; }
+  .mult button.sel { background:#e67e22; }
+  .pad { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; max-width:420px; margin:0 auto 12px; }
+  .pad button { padding:14px 0; font-size:18px; border-radius:8px; border:none; background:#333; color:#fff; }
+  .pad button:active { background:#555; }
+  .ctrl button { padding:10px 16px; margin:4px; border-radius:8px; border:none; background:#2980b9; color:#fff; font-size:16px; }
+  #msg { height:28px; font-size:20px; color:#f1c40f; }
+  #log { font-size:13px; color:#888; max-width:420px; margin:12px auto; text-align:left; }
+  select { font-size:16px; padding:4px; }
+</style>
+</head>
+<body>
+<h1>Darts</h1>
+
+<div class="row">
+  <label>Modus:
+    <select id="mode">
+      <option value="501">501</option>
+      <option value="301">301</option>
+    </select>
+  </label>
+  <label>Spieler:
+    <select id="count">
+      <option>1</option><option selected>2</option><option>3</option><option>4</option>
+    </select>
+  </label>
+  <button id="start">Neues Spiel</button>
+</div>
+
+<div class="row" id="players"></div>
+<div id="msg"></div>
+<div class="info" id="info"></div>
+
+<div class="mult">
+  <button data-m="1" class="sel">Single</button>
+  <button data-m="2">Double</button>
+  <button data-m="3">Triple</button>
+</div>
+
+<div class="pad" id="pad"></div>
+
+<div class="ctrl">
+  <button id="miss">Daneben (0)</button>
+  <button id="bull">Bull (25)</button>
+  <button id="bullseye">Bullseye (50)</button>
+  <button id="undo">Rückgängig</button>
+</div>
+
+<div id="log"></div>
+
+<script>
+let players = [], current = 0, mult = 1, dartsThrown = 0, turnStart = 0, history = [], startScore = 501, over = false;
+
+const $ = id => document.getElementById(id);
+
+function buildPad() {
+  const pad = $('pad');
+  pad.innerHTML = '';
+  for (let i = 1; i <= 20; i++) {
+    const b = document.createElement('button');
+    b.textContent = i;
+    b.onclick = () => throwDart(i, mult);
+    pad.appendChild(b);
+  }
+}
+
+function newGame() {
+  startScore = parseInt($('mode').value);
+  const n = parseInt($('count').value);
+  players = [];
+  for (let i = 0; i < n; i++) players.push({ name: 'Spieler ' + (i + 1), score: startScore });
+  current = 0; dartsThrown = 0; mult = 1; history = []; over = false;
+  turnStart = players[0].score;
+  setMult(1);
+  $('msg').textContent = '';
+  $('log').innerHTML = '';
+  render();
+}
+
+function render() {
+  const box = $('players');
+  box.innerHTML = '';
+  players.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'player' + (i === current && !over ? ' active' : '');
+    d.innerHTML = '<div class="name">' + p.name + '</div><div class="score">' + p.score + '</div>';
+    box.appendChild(d);
+  });
+  $('info').textContent = over ? '' : players[current].name + ' ist dran. Pfeil ' + (dartsThrown + 1) + ' von 3';
+}
+
+function setMult(m) {
+  mult = m;
+  document.querySelectorAll('.mult button').forEach(b => b.classList.toggle('sel', parseInt(b.dataset.m) === m));
+}
+
+function snapshot() {
+  history.push(JSON.stringify({ players, current, dartsThrown, turnStart, over }));
+}
+
+function throwDart(value, m, isBull) {
+  if (over) return;
+  snapshot();
+  const p = players[current];
+  const points = value * m;
+  const newScore = p.score - points;
+  const isDouble = m === 2 || isBull === 'eye';
+  let bust = false;
+
+  if (newScore < 0 || newScore === 1 || (newScore === 0 && !isDouble)) {
+    bust = true;
+  }
+
+  if (bust) {
+    p.score = turnStart;
+    $('msg').textContent = 'Überworfen!';
+    log(p.name + ': überworfen, zurück auf ' + turnStart);
+    nextPlayer();
+    return;
+  }
+
+  p.score = newScore;
+  dartsThrown++;
+  log(p.name + ': ' + points + ' Punkte, Rest ' + p.score);
+
+  if (p.score === 0) {
+    over = true;
+    $('msg').textContent = p.name + ' gewinnt!';
+    render();
+    return;
+  }
+
+  $('msg').textContent = points === 180 ? '' : '';
+  if (dartsThrown >= 3) nextPlayer(); else render();
+  setMult(1);
+}
+
+function nextPlayer() {
+  dartsThrown = 0;
+  current = (current + 1) % players.length;
+  turnStart = players[current].score;
+  setMult(1);
+  render();
+}
+
+function log(t) {
+  const l = $('log');
+  l.innerHTML = t + '<br>' + l.innerHTML;
+}
+
+$('start').onclick = newGame;
+$('miss').onclick = () => throwDart(0, 1);
+$('bull').onclick = () => throwDart(25, 1);
+$('bullseye').onclick = () => throwDart(50, 1, 'eye');
+$('undo').onclick = () => {
+  if (!history.length) return;
+  const s = JSON.parse(history.pop());
+  players = s.players; current = s.current; dartsThrown = s.dartsThrown; turnStart = s.turnStart; over = s.over;
+  $('msg').textContent = '';
+  render();
+};
+document.querySelectorAll('.mult button').forEach(b => b.onclick = () => setMult(parseInt(b.dataset.m)));
+
+buildPad();
+newGame();
+</script>
+</body>
+</html>
