@@ -2,106 +2,125 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Darts</title>
 <style>
-  body { font-family: Arial, sans-serif; background:#111; color:#eee; margin:0; padding:16px; text-align:center; }
-  h1 { margin:0 0 12px; }
-  .row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-bottom:12px; }
-  .player { background:#222; border-radius:12px; padding:12px 20px; min-width:140px; border:3px solid #333; }
-  .player.active { border-color:#2ecc71; }
-  .score { font-size:48px; font-weight:bold; }
-  .name { font-size:18px; }
-  .info { font-size:14px; color:#aaa; min-height:20px; }
-  .mult button { padding:10px 18px; font-size:18px; margin:4px; border-radius:8px; border:none; background:#444; color:#fff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { font-family: Arial, Helvetica, sans-serif; background:#0f1923; color:#fff; margin:0; padding:0; text-align:center; }
+  .top { background:#16222e; padding:10px; display:flex; justify-content:space-between; align-items:center; }
+  .top h1 { margin:0; font-size:20px; letter-spacing:1px; }
+  .top button { background:#2a3a4a; color:#fff; border:none; border-radius:8px; padding:8px 12px; font-size:14px; }
+  #setup { padding:16px; max-width:480px; margin:0 auto; }
+  #setup label { display:block; text-align:left; margin:12px 0 4px; color:#9fb3c8; font-size:14px; }
+  #setup select, #setup input { width:100%; padding:12px; font-size:16px; border-radius:8px; border:none; background:#1f2f3f; color:#fff; }
+  .big { width:100%; margin-top:18px; padding:16px; font-size:18px; font-weight:bold; border:none; border-radius:10px; background:#27ae60; color:#fff; }
+  #game { display:none; max-width:520px; margin:0 auto; }
+  .boards { display:flex; }
+  .pcard { flex:1; padding:10px 6px; background:#16222e; border-bottom:4px solid #16222e; }
+  .pcard.active { background:#1d3346; border-bottom-color:#2ecc71; }
+  .pname { font-size:14px; color:#9fb3c8; }
+  .pscore { font-size:56px; font-weight:bold; line-height:1.1; }
+  .pmeta { font-size:12px; color:#7d93a8; }
+  .checkout { min-height:22px; color:#f1c40f; font-size:15px; margin:6px 0; }
+  #msg { min-height:26px; font-size:20px; color:#f39c12; font-weight:bold; }
+  .darts { display:flex; justify-content:center; gap:10px; margin:6px 0; }
+  .dartbox { width:80px; padding:8px; border-radius:8px; background:#1f2f3f; font-size:18px; min-height:38px; }
+  .mult { display:flex; gap:6px; padding:6px 10px; }
+  .mult button { flex:1; padding:12px; font-size:17px; border:none; border-radius:8px; background:#2a3a4a; color:#fff; }
   .mult button.sel { background:#e67e22; }
-  .pad { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; max-width:420px; margin:0 auto 12px; }
-  .pad button { padding:14px 0; font-size:18px; border-radius:8px; border:none; background:#333; color:#fff; }
-  .pad button:active { background:#555; }
-  .ctrl button { padding:10px 16px; margin:4px; border-radius:8px; border:none; background:#2980b9; color:#fff; font-size:16px; }
-  #msg { height:28px; font-size:20px; color:#f1c40f; }
-  #log { font-size:13px; color:#888; max-width:420px; margin:12px auto; text-align:left; }
-  select { font-size:16px; padding:4px; }
+  .pad { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; padding:0 10px; }
+  .pad button { padding:15px 0; font-size:20px; border:none; border-radius:8px; background:#243648; color:#fff; }
+  .pad button:active { background:#3a5470; }
+  .ctrl { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; padding:10px; }
+  .ctrl button { padding:12px; font-size:15px; border:none; border-radius:8px; background:#2980b9; color:#fff; }
+  .ctrl button.mic { background:#c0392b; }
+  .ctrl button.mic.on { background:#27ae60; }
+  #heard { min-height:20px; font-size:13px; color:#7d93a8; }
+  #log { font-size:12px; color:#6b8196; padding:8px 14px; text-align:left; max-height:110px; overflow:auto; }
+  .disabled { opacity:.4; pointer-events:none; }
 </style>
 </head>
 <body>
-<h1>Darts</h1>
 
-<div class="row">
-  <label>Modus:
-    <select id="mode">
-      <option value="501">501</option>
-      <option value="301">301</option>
-    </select>
-  </label>
-  <label>Spieler:
-    <select id="count">
-      <option>1</option><option selected>2</option><option>3</option><option>4</option>
-    </select>
-  </label>
-  <button id="start">Neues Spiel</button>
+<div class="top">
+  <h1>DARTS</h1>
+  <button id="menuBtn" style="display:none">Menü</button>
 </div>
 
-<div class="row" id="players"></div>
-<div id="msg"></div>
-<div class="info" id="info"></div>
+<div id="setup">
+  <label>Modus</label>
+  <select id="mode"><option value="501">501</option><option value="301">301</option></select>
 
-<div class="mult">
-  <button data-m="1" class="sel">Single</button>
-  <button data-m="2">Double</button>
-  <button data-m="3">Triple</button>
+  <label>Gegner</label>
+  <select id="opp">
+    <option value="human">Zweiter Spieler (Mensch)</option>
+    <option value="1">Bot: Leicht</option>
+    <option value="2">Bot: Mittel</option>
+    <option value="3">Bot: Schwer</option>
+    <option value="4">Bot: Sehr schwer</option>
+    <option value="none">Nur ich (Training)</option>
+  </select>
+
+  <label>Dein Name</label>
+  <input id="n1" value="Ich">
+  <label>Name Spieler 2</label>
+  <input id="n2" value="Spieler 2">
+
+  <button class="big" id="startBtn">Spiel starten</button>
 </div>
 
-<div class="pad" id="pad"></div>
+<div id="game">
+  <div class="boards" id="boards"></div>
+  <div class="checkout" id="checkout"></div>
+  <div id="msg"></div>
+  <div class="darts">
+    <div class="dartbox" id="d0">-</div>
+    <div class="dartbox" id="d1">-</div>
+    <div class="dartbox" id="d2">-</div>
+  </div>
 
-<div class="ctrl">
-  <button id="miss">Daneben (0)</button>
-  <button id="bull">Bull (25)</button>
-  <button id="bullseye">Bullseye (50)</button>
-  <button id="undo">Rückgängig</button>
+  <div id="input">
+    <div class="mult">
+      <button data-m="1" class="sel">Single</button>
+      <button data-m="2">Double</button>
+      <button data-m="3">Triple</button>
+    </div>
+    <div class="pad" id="pad"></div>
+    <div class="ctrl">
+      <button id="miss">Daneben (0)</button>
+      <button id="bull">Bull (25)</button>
+      <button id="bullseye">Bullseye (50)</button>
+      <button id="undo">Rückgängig</button>
+      <button id="mic" class="mic" style="grid-column:span 2">Sprechen</button>
+    </div>
+    <div id="heard"></div>
+  </div>
+  <div id="log"></div>
 </div>
-
-<div id="log"></div>
 
 <script>
-let players = [], current = 0, mult = 1, dartsThrown = 0, turnStart = 0, history = [], startScore = 501, over = false;
-
 const $ = id => document.getElementById(id);
 
+let players = [], current = 0, mult = 1, turnDarts = [], turnStart = 0, history = [], over = false, startScore = 501, botLevel = 0, botBusy = false;
+
+// Bot-Level: durchschnittliche Punkte pro Aufnahme (3 Pfeile)
+// 1 Leicht ~25, 2 Mittel ~42 (Bereich 35-50), 3 Schwer ~65, 4 Sehr schwer ~95
+const BOTS = {
+  1: { name: 'Bot Leicht',      avg: 25, spread: 0.55 },
+  2: { name: 'Bot Mittel',      avg: 42, spread: 0.40 },
+  3: { name: 'Bot Schwer',      avg: 65, spread: 0.28 },
+  4: { name: 'Bot Sehr schwer', avg: 95, spread: 0.15 }
+};
+
+// ---------- Aufbau ----------
 function buildPad() {
-  const pad = $('pad');
-  pad.innerHTML = '';
+  const pad = $('pad'); pad.innerHTML = '';
   for (let i = 1; i <= 20; i++) {
     const b = document.createElement('button');
     b.textContent = i;
-    b.onclick = () => throwDart(i, mult);
+    b.onclick = () => humanThrow(i, mult);
     pad.appendChild(b);
   }
-}
-
-function newGame() {
-  startScore = parseInt($('mode').value);
-  const n = parseInt($('count').value);
-  players = [];
-  for (let i = 0; i < n; i++) players.push({ name: 'Spieler ' + (i + 1), score: startScore });
-  current = 0; dartsThrown = 0; mult = 1; history = []; over = false;
-  turnStart = players[0].score;
-  setMult(1);
-  $('msg').textContent = '';
-  $('log').innerHTML = '';
-  render();
-}
-
-function render() {
-  const box = $('players');
-  box.innerHTML = '';
-  players.forEach((p, i) => {
-    const d = document.createElement('div');
-    d.className = 'player' + (i === current && !over ? ' active' : '');
-    d.innerHTML = '<div class="name">' + p.name + '</div><div class="score">' + p.score + '</div>';
-    box.appendChild(d);
-  });
-  $('info').textContent = over ? '' : players[current].name + ' ist dran. Pfeil ' + (dartsThrown + 1) + ' von 3';
 }
 
 function setMult(m) {
@@ -109,75 +128,264 @@ function setMult(m) {
   document.querySelectorAll('.mult button').forEach(b => b.classList.toggle('sel', parseInt(b.dataset.m) === m));
 }
 
-function snapshot() {
-  history.push(JSON.stringify({ players, current, dartsThrown, turnStart, over }));
+function startGame() {
+  startScore = parseInt($('mode').value);
+  const opp = $('opp').value;
+  players = [{ name: $('n1').value || 'Ich', score: startScore, darts: 0, points: 0, bot: false }];
+  botLevel = 0;
+  if (opp === 'human') players.push({ name: $('n2').value || 'Spieler 2', score: startScore, darts: 0, points: 0, bot: false });
+  else if (opp !== 'none') {
+    botLevel = parseInt(opp);
+    players.push({ name: BOTS[botLevel].name, score: startScore, darts: 0, points: 0, bot: true });
+  }
+  current = 0; turnDarts = []; history = []; over = false; botBusy = false;
+  turnStart = players[0].score;
+  setMult(1);
+  $('setup').style.display = 'none';
+  $('game').style.display = 'block';
+  $('menuBtn').style.display = 'inline-block';
+  $('log').innerHTML = '';
+  $('msg').textContent = '';
+  render();
 }
 
-function throwDart(value, m, isBull) {
-  if (over) return;
-  snapshot();
+function render() {
+  const box = $('boards'); box.innerHTML = '';
+  players.forEach((p, i) => {
+    const avg = p.darts ? (p.points / p.darts * 3).toFixed(1) : '0.0';
+    const d = document.createElement('div');
+    d.className = 'pcard' + (i === current && !over ? ' active' : '');
+    d.innerHTML = '<div class="pname">' + p.name + '</div><div class="pscore">' + p.score + '</div><div class="pmeta">Ø ' + avg + ' / 3 Pfeile</div>';
+    box.appendChild(d);
+  });
+  for (let i = 0; i < 3; i++) $('d' + i).textContent = turnDarts[i] !== undefined ? turnDarts[i].label : '-';
+  const p = players[current];
+  $('checkout').textContent = (!over && p) ? checkoutHint(p.score, 3 - turnDarts.length) : '';
+  const humanTurn = !over && !players[current].bot;
+  $('input').classList.toggle('disabled', !humanTurn);
+}
+
+// ---------- Wurf-Logik ----------
+function label(value, m, kind) {
+  if (value === 0) return 'Miss';
+  if (kind === 'eye') return 'Bull 50';
+  if (value === 25) return '25';
+  return (m === 3 ? 'T' : m === 2 ? 'D' : 'S') + value;
+}
+
+function applyDart(value, m, kind) {
+  // gibt true zurück, wenn die Aufnahme zu Ende ist
   const p = players[current];
   const points = value * m;
   const newScore = p.score - points;
-  const isDouble = m === 2 || isBull === 'eye';
-  let bust = false;
+  const isDouble = m === 2 || kind === 'eye';
+  const lab = label(value, m, kind);
 
   if (newScore < 0 || newScore === 1 || (newScore === 0 && !isDouble)) {
-    bust = true;
-  }
-
-  if (bust) {
     p.score = turnStart;
+    turnDarts.push({ label: lab + ' (bust)' });
     $('msg').textContent = 'Überworfen!';
-    log(p.name + ': überworfen, zurück auf ' + turnStart);
-    nextPlayer();
-    return;
+    addLog(p.name + ': ' + lab + ', überworfen, zurück auf ' + turnStart);
+    render();
+    return 'bust';
   }
 
   p.score = newScore;
-  dartsThrown++;
-  log(p.name + ': ' + points + ' Punkte, Rest ' + p.score);
+  p.darts++; p.points += points;
+  turnDarts.push({ label: lab, points: points });
+  addLog(p.name + ': ' + lab + ' (' + points + '), Rest ' + p.score);
 
   if (p.score === 0) {
     over = true;
     $('msg').textContent = p.name + ' gewinnt!';
     render();
-    return;
+    return 'win';
   }
+  render();
+  return turnDarts.length >= 3 ? 'end' : 'next';
+}
 
-  $('msg').textContent = points === 180 ? '' : '';
-  if (dartsThrown >= 3) nextPlayer(); else render();
+function humanThrow(value, m, kind) {
+  if (over || players[current].bot || botBusy) return;
+  history.push(JSON.stringify({ players, current, turnDarts, turnStart, over }));
+  $('msg').textContent = '';
+  const r = applyDart(value, m, kind);
   setMult(1);
+  if (r === 'bust' || r === 'end') setTimeout(nextPlayer, r === 'bust' ? 900 : 400);
 }
 
 function nextPlayer() {
-  dartsThrown = 0;
+  if (over) return;
+  turnDarts = [];
   current = (current + 1) % players.length;
   turnStart = players[current].score;
-  setMult(1);
+  $('msg').textContent = '';
   render();
+  if (players[current].bot) setTimeout(botTurn, 700);
 }
 
-function log(t) {
-  const l = $('log');
-  l.innerHTML = t + '<br>' + l.innerHTML;
+// ---------- Bot ----------
+function randn() { // Normalverteilung
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-$('start').onclick = newGame;
-$('miss').onclick = () => throwDart(0, 1);
-$('bull').onclick = () => throwDart(25, 1);
-$('bullseye').onclick = () => throwDart(50, 1, 'eye');
+function botDart() {
+  const cfg = BOTS[botLevel];
+  const p = players[current];
+  const perDart = cfg.avg / 3;
+  const rest = p.score;
+
+  // Zielwert bestimmen
+  let target = Math.max(0, Math.round(perDart * (1 + randn() * cfg.spread)));
+  target = Math.min(target, 60);
+
+  // Finish-Versuch: wenn Rest 2..50 und gerade, nach Double zielen
+  if (rest <= 50 && rest >= 2 && rest % 2 === 0 && rest !== 50 || rest === 50) {
+    const hitChance = [0, 0.12, 0.22, 0.38, 0.55][botLevel];
+    if (Math.random() < hitChance) {
+      if (rest === 50) return { v: 50, m: 1, kind: 'eye' };
+      return { v: rest / 2, m: 2 };
+    }
+    // Doppel verfehlt: kleiner Wurf, der nicht überwirft
+    const safe = Math.max(0, Math.min(rest - 2, Math.floor(Math.random() * 6)));
+    return safe === 0 ? { v: 0, m: 1 } : { v: safe, m: 1 };
+  }
+
+  // normaler Wurf
+  if (target === 0) return { v: 0, m: 1 };
+  if (target > 20 && target <= 40 && target % 2 === 0 && Math.random() < 0.5) return { v: target / 2, m: 2 };
+  if (target > 20 && target % 3 === 0) return { v: target / 3, m: 3 };
+  if (target > 20) return { v: Math.min(20, Math.round(target / 3)), m: 3 };
+  return { v: target, m: 1 };
+}
+
+function botTurn() {
+  if (over || !players[current].bot) return;
+  botBusy = true;
+  $('input').classList.add('disabled');
+  $('msg').textContent = players[current].name + ' wirft...';
+  let n = 0;
+  const step = () => {
+    if (over) { botBusy = false; return; }
+    const d = botDart();
+    const r = applyDart(d.v, d.m, d.kind);
+    n++;
+    if (r === 'win') { botBusy = false; return; }
+    if (r === 'bust') { botBusy = false; setTimeout(nextPlayer, 1100); return; }
+    if (r === 'end') { botBusy = false; setTimeout(nextPlayer, 900); return; }
+    setTimeout(step, 700);
+  };
+  setTimeout(step, 500);
+}
+
+// ---------- Checkout-Hinweis ----------
+function checkoutHint(score, dartsLeft) {
+  if (score > 170 || score < 2 || [169,168,166,165,163,162,159].includes(score)) return '';
+  const outs = {
+    170:'T20 T20 Bull',167:'T20 T19 Bull',164:'T20 T18 Bull',161:'T20 T17 Bull',160:'T20 T20 D20',
+    158:'T20 T20 D19',157:'T20 T19 D20',156:'T20 T20 D18',155:'T20 T19 D19',154:'T20 T18 D20',
+    153:'T20 T19 D18',152:'T20 T20 D16',151:'T20 T17 D20',150:'T20 T18 D18',149:'T20 T19 D16',
+    148:'T20 T16 D20',147:'T20 T17 D18',146:'T20 T18 D16',145:'T20 T15 D20',144:'T20 T20 D12',
+    143:'T20 T17 D16',142:'T20 T14 D20',141:'T20 T19 D12',140:'T20 T20 D10',139:'T19 T14 D20',
+    138:'T20 T18 D12',137:'T20 T19 D10',136:'T20 T20 D8',135:'T20 T17 D12',134:'T20 T14 D16',
+    133:'T20 T19 D8',132:'T20 T16 D12',131:'T20 T13 D16',130:'T20 T20 D5',129:'T19 T16 D12',
+    128:'T18 T14 D16',127:'T20 T17 D8',126:'T19 T19 D6',125:'25 T20 D20',124:'T20 T16 D8',
+    123:'T19 T16 D9',122:'T18 T18 D7',121:'T20 T11 D14',120:'T20 20 D20',119:'T19 12 D20',
+    118:'T20 18 D20',117:'T20 17 D20',116:'T20 16 D20',115:'T20 15 D20',114:'T20 14 D20',
+    113:'T20 13 D20',112:'T20 12 D20',111:'T20 11 D20',110:'T20 Bull',109:'T20 9 D20',
+    108:'T20 8 D20',107:'T19 Bull',106:'T20 6 D20',105:'T20 5 D20',104:'T18 Bull',
+    103:'T20 3 D20',102:'T20 2 D20',101:'T20 1 D20',100:'T20 D20'
+  };
+  if (outs[score]) return 'Finish: ' + outs[score];
+  if (score <= 40 && score % 2 === 0) return 'Finish: D' + (score / 2);
+  if (score === 50) return 'Finish: Bullseye';
+  if (score < 100) {
+    // einfache Empfehlung: erst auf ein Double hinarbeiten
+    if (score > 40) return 'Setup: ' + (score - 32 <= 20 ? 'S' + (score - 32) + ' D16' : (score - 40 <= 60 ? 'T' + Math.ceil((score - 40) / 3) + ' D20' : ''));
+    return 'Setup: S' + (score - 32) + ' D16';
+  }
+  return '';
+}
+
+// ---------- Hilfsfunktionen ----------
+function addLog(t) { const l = $('log'); l.innerHTML = t + '<br>' + l.innerHTML; }
+
+// ---------- Sprachsteuerung ----------
+const NUM = { 'null':0,'eins':1,'zwei':2,'drei':3,'vier':4,'fünf':5,'sechs':6,'sieben':7,'acht':8,'neun':9,'zehn':10,
+  'elf':11,'zwölf':12,'dreizehn':13,'vierzehn':14,'fünfzehn':15,'sechzehn':16,'siebzehn':17,'achtzehn':18,'neunzehn':19,'zwanzig':20 };
+
+function parseSpeech(text) {
+  text = text.toLowerCase().replace(/[.,!?]/g, ' ').trim();
+  if (/rückgängig|zurück|undo/.test(text)) return { cmd: 'undo' };
+  if (/bullseye|bull's eye|bulls eye|fünfzig|\b50\b/.test(text)) return { v: 50, m: 1, kind: 'eye' };
+  if (/\bbull\b|fünfundzwanzig|\b25\b/.test(text)) return { v: 25, m: 1 };
+  if (/daneben|miss|null|vorbei/.test(text)) return { v: 0, m: 1 };
+
+  let m = 1;
+  if (/triple|dreifach|\bt\b/.test(text)) m = 3;
+  else if (/double|doppel|\bd\b/.test(text)) m = 2;
+
+  let value = null;
+  const digits = text.match(/\d+/);
+  if (digits) value = parseInt(digits[0]);
+  else {
+    for (const w in NUM) if (new RegExp('\\b' + w + '\\b').test(text)) { value = NUM[w]; }
+  }
+  if (value === null || value < 0 || value > 20) return null;
+  return { v: value, m: m };
+}
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, micOn = false;
+
+if (SR) {
+  rec = new SR();
+  rec.lang = 'de-DE';
+  rec.continuous = true;
+  rec.interimResults = false;
+  rec.onresult = e => {
+    const t = e.results[e.results.length - 1][0].transcript;
+    $('heard').textContent = 'Gehört: "' + t + '"';
+    const r = parseSpeech(t);
+    if (!r) { $('heard').textContent += ' (nicht verstanden)'; return; }
+    if (r.cmd === 'undo') { $('undo').click(); return; }
+    humanThrow(r.v, r.m, r.kind);
+  };
+  rec.onend = () => { if (micOn) { try { rec.start(); } catch (e) {} } };
+  rec.onerror = () => {};
+}
+
+$('mic').onclick = () => {
+  if (!rec) { $('heard').textContent = 'Sprachsteuerung geht in diesem Browser nicht. Probier Chrome.'; return; }
+  micOn = !micOn;
+  $('mic').classList.toggle('on', micOn);
+  $('mic').textContent = micOn ? 'Zuhören... (zum Stoppen tippen)' : 'Sprechen';
+  if (micOn) { try { rec.start(); } catch (e) {} } else { rec.stop(); }
+};
+
+// ---------- Buttons ----------
+$('startBtn').onclick = startGame;
+$('menuBtn').onclick = () => {
+  if (micOn) $('mic').click();
+  $('game').style.display = 'none'; $('setup').style.display = 'block'; $('menuBtn').style.display = 'none';
+  over = true;
+};
+$('miss').onclick = () => humanThrow(0, 1);
+$('bull').onclick = () => humanThrow(25, 1);
+$('bullseye').onclick = () => humanThrow(50, 1, 'eye');
 $('undo').onclick = () => {
-  if (!history.length) return;
+  if (!history.length || botBusy) return;
   const s = JSON.parse(history.pop());
-  players = s.players; current = s.current; dartsThrown = s.dartsThrown; turnStart = s.turnStart; over = s.over;
+  players = s.players; current = s.current; turnDarts = s.turnDarts; turnStart = s.turnStart; over = s.over;
   $('msg').textContent = '';
   render();
 };
 document.querySelectorAll('.mult button').forEach(b => b.onclick = () => setMult(parseInt(b.dataset.m)));
 
 buildPad();
-newGame();
 </script>
 </body>
 </html>
