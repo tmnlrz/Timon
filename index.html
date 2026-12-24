@@ -90,6 +90,9 @@
   .row.top { background:linear-gradient(90deg,#7a5522,#4a3024); }
   .row button { border:none; background:none; color:#c9ad99; font-size:18px; }
   @media (max-width:800px) { .cols { grid-template-columns:1fr; } .hero h1 { font-size:44px; } }
+  #hint { display:flex; justify-content:center; align-items:center; gap:8px; margin-top:12px; min-height:48px; font-size:20px; color:#c9ad99; }
+  #hint b { background:#4a3024; color:#fff; border-radius:10px; padding:6px 18px; font-size:30px; }
+  #hint b:first-of-type { background:#2e9e5b; }
 </style>
 </head>
 <body>
@@ -400,7 +403,7 @@ function render() {
     const sum = darts.reduce((s, d) => s + d.pts, 0);
     const way = active ? checkout(p.score, 3 - S.turn.length) : '';
     return '<div class="card' + (active ? ' active' : '') + '">' +
-      '<div class="who"><div class="score">' + p.score + '</div><div class="name">' + esc(p.name) + '</div><div>' + way + '</div></div>' +
+      '<div class="who"><div class="score">' + p.score + '</div><div class="name">' + esc(p.name) + '</div></div>' +
       '<div class="turn"><div class="boxes">' + [0,1,2].map(n => '<div class="box">' + (darts[n] ? darts[n].lab : '') + '</div>').join('') +
       '</div><div class="sum">' + sum + '</div></div>' +
       '<div class="meta">Sätze ' + p.sets + '<br>Legs ' + p.legs + '<br>Darts ' + p.legD + '<br>Ø ' + fmt(avg(p.legP, p.legD)) + '</div></div>';
@@ -423,6 +426,7 @@ function render() {
   $('stats').innerHTML = '<tr><th></th>' + S.p.map(p => '<th>' + esc(p.name) + '</th>').join('') + '</tr>' +
     rows.map(r => '<tr><td>' + r[0] + '</td>' + S.p.map(p => '<td>' + r[1](p) + '</td>').join('') + '</tr>').join('');
 
+  renderHint();
   $('msg').textContent = S.msg;
   $('pad').classList.toggle('locked', S.over || waiting || !!S.p[S.cur].bot);
   document.querySelector('#pad .dbl').classList.toggle('sel', mult === 2);
@@ -497,6 +501,59 @@ $('mic').onclick = () => {
   if (micOn) try { rec.start(); } catch (e) {} else rec.stop();
 };
 
+// ---------- Checkout-Anzeige, passt sich dem Spieler an ----------
+// Lieblingsdoppel: das Doppel, das dieser Spieler am öftesten trifft
+function favDouble(p) {
+  const count = {};
+  const addList = list => Object.entries(list || {}).forEach(([k, n]) => count[k] = (count[k] || 0) + n);
+  DB.matches.forEach(m => m.p.forEach(q => { if (!q.bot && q.name === p.name) addList(q.dblList); }));
+  addList(p.dblList);
+  const best = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+  if (!best) return 0;
+  return best === 'BULL' ? 50 : 2 * +best.slice(1);
+}
+
+function oneDart(s) {
+  if (s >= 1 && s <= 20) return String(s);
+  if (s === 25) return '25';
+  if (s <= 60 && s % 3 === 0) return 'T' + s / 3;
+  if (s <= 40 && s % 2 === 0) return 'D' + s / 2;
+  return '';
+}
+
+function routeFor(p, left) {
+  const base = checkout(p.score, left);
+  const fav = favDouble(p);
+  if (!base || !fav) return base;
+  const darts = base.split(' ').length;
+  const end = fav === 50 ? 'BULL' : 'D' + fav / 2;
+  const rest = p.score - fav;
+  if (rest === 0) return end;
+  if (rest < 0 || darts < 2) return base;
+  if (oneDart(rest)) return oneDart(rest) + ' ' + end;
+  if (darts === 3) {
+    for (let a = 60; a >= 3; a -= 3) {
+      if (a < rest && oneDart(rest - a)) return 'T' + a / 3 + ' ' + oneDart(rest - a) + ' ' + end;
+    }
+  }
+  return base;
+}
+
+function renderHint() {
+  let box = $('hint');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'hint';
+    $('msg').before(box);
+  }
+  box.innerHTML = '';
+  const p = S.p[S.cur];
+  if (S.over || waiting || p.bot) return;
+  let way = routeFor(p, 3 - S.turn.length), title = 'CHECKOUT';
+  if (!way) { way = routeFor(p, 3); title = 'NÄCHSTE AUFNAHME'; }
+  if (way) box.innerHTML = '<span>' + title + '</span>' + way.split(' ').map(d => '<b>' + d + '</b>').join('');
+}
+
 // ---------- Format, Feedback, Spielende ----------
 function needed(id) {
   const n = +$(id).value;
@@ -554,7 +611,7 @@ function saveMatch() {
   DB.matches.unshift({
     date: new Date().toLocaleDateString('de-DE', { day:'2-digit', month:'2-digit' }),
     p: S.p.map(p => ({ name:p.name, bot:!!p.bot, res:S.needSets > 1 ? p.sets : p.legsWon,
-      win:p.sets >= S.needSets, points:p.points, darts:p.darts, dblTry:p.dblTry, dblHit:p.dblHit }))
+      win:p.sets >= S.needSets, points:p.points, darts:p.darts, dblTry:p.dblTry, dblHit:p.dblHit, dblList:p.dblList }))
   });
   save();
 }
